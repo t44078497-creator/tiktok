@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Max quality</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0b10;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.brand{font-weight:800;letter-spacing:1px;font-size:18px}
+.brand span{color:#7b5cff}
+.lang{background:#1a1a22;border:1px solid #2a2a35;border-radius:10px;padding:8px 14px;font-size:13px}
+.title{font-size:18px;font-weight:700;line-height:1.5;margin-bottom:10px;word-break:break-all}
+.meta{color:#8a8a9a;font-size:14px;margin-bottom:18px}
+.meta b{color:#3ddc84;font-weight:600}
+.pills{display:flex;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.pill{border-radius:30px;padding:10px 18px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pill.on{background:#10261a;border:1px solid #1e4d33;color:#3ddc84}
+.pill.dl{background:#141428;border:1px solid #2a2a5a;color:#9b8cff}
+.btns{display:flex;gap:12px;margin-bottom:18px}
+.btn{border-radius:14px;padding:18px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;border:0}
+.btn.report{background:#1a1a22;color:#fff;border:1px solid #2a2a35;flex:0 0 110px}
+.btn.download{background:linear-gradient(135deg,#6b4dff,#8b6cff);color:#fff;flex:1}
+.btn.download:active{opacity:.85}
+.copy{background:#15151d;border:1px solid #23232f;border-radius:14px;padding:16px;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;color:#b9b9c9}
+.copy:active{background:#1c1c28}
+.game-wrap{margin-top:22px;border-radius:14px;overflow:hidden;border:1px solid #23232f;background:#000}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.hint{text-align:center;color:#666;font-size:12px;padding:10px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222;border:1px solid #444;color:#fff;padding:12px 22px;border-radius:10px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">The developer <span>MKR</span></div>
+  <div class="lang">AR ▾</div>
+</div>
+
+<div class="title">Max quality</div>
+<div class="meta">2026 نوفمبر 20 · <b>53.69 GB</b></div>
+
+<div class="pills">
+  <div class="pill on">👀 6 مستخدمين متصلين</div>
+  <div class="pill dl">⬇️ 64,269 تنزيلاً</div>
+</div>
+
+<div class="btns">
+  <button class="btn report">🚨 إبلاغ</button>
+  <button class="btn download" id="dl">⬇️ تنزيل</button>
+</div>
+
+<div class="copy" id="copy">📋 نسخ رابط التنزيل (FDM / JDownloader)</div>
+
+<div class="game-wrap">
+  <canvas id="game" width="800" height="500"></canvas>
+  <div class="hint">اللعبة تعمل مباشرة — استعمل الأسهم أو اللمس للسياقة</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const GAME_FILE = "Max quality.zip";
+
+document.getElementById("dl").onclick = function(){
+  const blob = new Blob([
+    "Max quality\n" +
+    "========================\n" +
+    "The developer MKR\n" +
+    "Real download test file\n" +
+    "Size: 53.69 GB (metadata placeholder)\n"
+  ], {type: "application/octet-stream"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = GAME_FILE;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  showToast("بدأ التنزيل ✓");
+};
+
+document.getElementById("copy").onclick = function(){
+  navigator.clipboard.writeText(location.href);
+  showToast("تم نسخ الرابط ✓");
+};
+
+function showToast(t){
+  const el = document.getElementById("toast");
+  el.textContent = t;
+  el.classList.add("show");
+  setTimeout(()=>el.classList.remove("show"), 2000);
+}
+
+const c = document.getElementById("game");
+const ctx = c.getContext("2d");
+const W = c.width, H = c.height;
+
+const roadW = 300;
+const laneX = W/2 - roadW/2;
+const laneRight = W/2 + roadW/2;
+
+let car = { x: W/2, y: H - 90, w: 46, h: 76, vx: 0 };
+let speed = 6;
+let score = 0;
+let obstacles = [];
+let keys = {};
+let touchX = null;
+let roadOffset = 0;
+
+window.addEventListener("keydown", e => { keys[e.key] = true; });
+window.addEventListener("keyup", e => { keys[e.key] = false; });
+
+c.addEventListener("touchstart", e => { touchX = e.touches[0].clientX; });
+c.addEventListener("touchmove", e => { touchX = e.touches[0].clientX; });
+c.addEventListener("touchend", () => { touchX = null; });
+
+function spawn(){
+  if (Math.random() < 0.025 + speed/800) {
+    const lane = Math.random() < 0.5 ? 0 : 1;
+    const w = 44, h = 70;
+    const x = lane === 0 ? laneX + 26 : laneRight - 26 - w;
+    const colors = ["#e74c3c","#3498db","#f1c40f","#2ecc71","#9b59b6","#e67e22"];
+    obstacles.push({x, y: -h, w, h, color: colors[Math.floor(Math.random()*colors.length)]});
+  }
+}
+
+function rectHit(a, b){
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+         a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function drawCar(x, y, color, isPlayer){
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x, y, 46, 76, 10);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(0,0,0,.55)";
+  ctx.beginPath();
+  ctx.roundRect(x + 6, y + (isPlayer ? 14 : 46), 34, 18, 5);
+  ctx.fill();
+
+  ctx.fillStyle = "#111";
+  ctx.fillRect(x - 4, y + 12, 6, 18);
+  ctx.fillRect(x + 44, y + 12, 6, 18);
+  ctx.fillRect(x - 4, y + 46, 6, 18);
+  ctx.fillRect(x + 44, y + 46, 6, 18);
+}
+
+function draw(){
+  ctx.fillStyle = "#1b2b1b";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#2a2a2a";
+  ctx.fillRect(laneX, 0, roadW, H);
+  ctx.fillStyle = "#ddd";
+  ctx.fillRect(laneX - 4, 0, 4, H);
+  ctx.fillRect(laneRight, 0, 4, H);
+
+  ctx.fillStyle = "#e8e8e8";
+  roadOffset = (roadOffset + speed) % 70;
+  for (let y = -70 + roadOffset; y < H; y += 70){
+    ctx.fillRect(W/2 - 3, y, 6, 34);
+  }
+
+  for (const o of obstacles){
+    drawCar(o.x, o.y, o.color, false);
+  }
+
+  drawCar(car.x - car.w/2, car.y - car.h/2, "#00e676", true);
+
+  ctx.fillStyle = "rgba(0,0,0,.6)";
+  ctx.fillRect(12, 12, 170, 42);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("النقاط: " + score, 24, 39);
+}
+
+function loop(){
+  const left = keys.ArrowLeft || keys.a || keys.A;
+  const right = keys.ArrowRight || keys.d || keys.D;
+
+  if (left) car.vx = Math.max(car.vx - 0.9, -9);
+  else if (right) car.vx = Math.min(car.vx + 0.9, 9);
+  else car.vx *= 0.85;
+
+  if (touchX !== null){
+    const rect = c.getBoundingClientRect();
+    const xInCanvas = (touchX - rect.left) * (W / rect.width);
+    const dx = xInCanvas - car.x;
+    car.vx = Math.max(Math.min(dx * 0.25, 9), -9);
+  }
+
+  car.x += car.vx;
+  car.x = Math.max(laneX + 24, Math.min(laneRight - 24, car.x));
+
+  for (const o of obstacles) o.y += speed;
+  obstacles = obstacles.filter(o => o.y < H + 100);
+
+  const carBox = {x: car.x - car.w/2, y: car.y - car.h/2, w: car.w, h: car.h};
+  for (const o of obstacles){
+    if (rectHit(carBox, o)){
+      score = 0;
+      obstacles = [];
+      showToast("💥 اصطدام!");
+      break;
+    }
+  }
+
+  spawn();
+  score += Math.floor(speed / 6);
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+if (!ctx.roundRect) {
+  ctx.roundRect = function(x, y, w, h, r) {
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+  };
+}
+
+loop();
+</script>
+</body>
+</html>
